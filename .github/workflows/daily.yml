@@ -1,0 +1,26 @@
+name: Daily copy
+on:
+  schedule:
+    - cron: "30 7 * * *" # after the 06:00 Madrid count
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch today's file
+        run: |
+          curl -fsS https://alquilify.com/data/barcelona-rents.csv -o latest.csv
+          day=$(sed -n 2p latest.csv | cut -d, -f3)
+          echo "$day" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          mv latest.csv "data/barcelona-rents-$day.csv"
+          echo "DAY=$day" >> "$GITHUB_ENV"
+      - name: Commit
+        run: |
+          git config user.name "Alquilify"
+          git config user.email "support@alquilify.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Daily file $DAY"
+          git push
